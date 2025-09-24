@@ -368,8 +368,10 @@ public partial class CoreConfigSingboxService
         }
 
         var node = await AppManager.Instance.GetProfileItemViaRemarks(outboundTag);
+
         if (node == null
-            || !Global.SingboxSupportConfigType.Contains(node.ConfigType))
+            || (!Global.SingboxSupportConfigType.Contains(node.ConfigType)
+            && node.ConfigType is not (EConfigType.PolicyGroup or EConfigType.ProxyChain)))
         {
             return Global.ProxyTag;
         }
@@ -381,13 +383,24 @@ public partial class CoreConfigSingboxService
             return tag;
         }
 
+        if (node.ConfigType is EConfigType.PolicyGroup or EConfigType.ProxyChain)
+        {
+            var childBaseTagName = $"{Global.ProxyTag}-{node.IndexId}";
+            var ret = await GenGroupOutbound(node, singboxConfig, childBaseTagName);
+            if (ret == 0)
+            {
+                return childBaseTagName;
+            }
+            return Global.ProxyTag;
+        }
+
         var server = await GenServer(node);
         if (server is null)
         {
             return Global.ProxyTag;
         }
 
-        server.tag = Global.ProxyTag + node.IndexId.ToString();
+        server.tag = tag;
         if (server is Endpoints4Sbox endpoint)
         {
             singboxConfig.endpoints ??= new();
