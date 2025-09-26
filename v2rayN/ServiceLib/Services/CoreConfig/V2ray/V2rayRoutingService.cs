@@ -125,8 +125,10 @@ public partial class CoreConfigV2rayService
         }
 
         var node = await AppManager.Instance.GetProfileItemViaRemarks(outboundTag);
+
         if (node == null
-            || !Global.XraySupportConfigType.Contains(node.ConfigType))
+            || (!Global.XraySupportConfigType.Contains(node.ConfigType)
+            && node.ConfigType is not (EConfigType.PolicyGroup or EConfigType.ProxyChain)))
         {
             return Global.ProxyTag;
         }
@@ -135,6 +137,17 @@ public partial class CoreConfigV2rayService
         if (v2rayConfig.outbounds.Any(p => p.tag == tag))
         {
             return tag;
+        }
+
+        if (node.ConfigType is EConfigType.PolicyGroup or EConfigType.ProxyChain)
+        {
+            var childBaseTagName = $"{Global.ProxyTag}-{node.IndexId}";
+            var ret = await GenGroupOutbound(node, v2rayConfig, childBaseTagName);
+            if (ret == 0)
+            {
+                return childBaseTagName;
+            }
+            return Global.ProxyTag;
         }
 
         var txtOutbound = EmbedUtils.GetEmbedText(Global.V2raySampleOutbound);
